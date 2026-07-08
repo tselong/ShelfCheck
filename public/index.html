@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Shelf Check — ISBN Lookup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F1F0E7;
+    --paper-raised:#FFFFFF;
+    --ink:#1E2A24;
+    --ink-soft:#5B6760;
+    --line:#DAD6C4;
+    --primary:#2B4C6F;
+    --primary-dark:#1E3A57;
+    --available:#2F6B4F;
+    --available-bg:#E4F0E9;
+    --unavailable:#9C3B32;
+    --unavailable-bg:#F5E6E4;
+    --unknown:#8A7F5E;
+    --unknown-bg:#F0EDDF;
+    --radius:12px;
+    --font-display:'Source Serif 4', Georgia, serif;
+    --font-body:'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --font-mono:'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    max-width:480px;
+    margin:0 auto;
+    min-height:100vh;
+    padding:28px 20px 40px;
+    display:flex;
+    flex-direction:column;
+  }
+  .app-header h1{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:1.7rem;
+    letter-spacing:-0.01em;
+    margin:0;
+  }
+  .app-header .subtitle{
+    color:var(--ink-soft);
+    margin:4px 0 28px;
+    font-size:0.95rem;
+  }
+  .hidden{display:none !important;}
+
+  /* --- Scan view --- */
+  .reader-frame{
+    position:relative;
+    width:100%;
+    aspect-ratio:4/3;
+    background:#0d0f0c;
+    border-radius:var(--radius);
+    overflow:hidden;
+    margin-bottom:14px;
+  }
+  #reader{width:100%;height:100%;}
+  #reader video{width:100% !important;height:100% !important;object-fit:cover;}
+
+  .btn{
+    width:100%;
+    padding:14px 18px;
+    border-radius:var(--radius);
+    border:none;
+    font-family:var(--font-body);
+    font-weight:600;
+    font-size:1rem;
+    cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .btn-primary{background:var(--primary);color:#fff;}
+  .btn-primary:hover{background:var(--primary-dark);}
+  .btn-secondary{background:transparent;border:1px solid var(--line);color:var(--ink);}
+  .btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+
+  .camera-hint{
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:0.85rem;
+    margin:10px 0 0;
+  }
+
+  .divider{
+    display:flex;align-items:center;gap:12px;
+    margin:22px 0;color:var(--ink-soft);font-size:0.8rem;
+  }
+  .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--line);}
+
+  .manual-form{display:flex;gap:8px;}
+  #manual-input{
+    flex:1;padding:12px 14px;border:1px solid var(--line);
+    border-radius:var(--radius);font-family:var(--font-mono);
+    font-size:1rem;background:var(--paper-raised);color:var(--ink);
+    min-width:0;
+  }
+  #manual-input:focus-visible{outline:2px solid var(--primary);outline-offset:1px;}
+  .manual-form .btn{width:auto;white-space:nowrap;}
+
+  .recent{margin-top:34px;}
+  .recent h2{
+    font-family:var(--font-body);font-size:0.75rem;text-transform:uppercase;
+    letter-spacing:0.09em;color:var(--ink-soft);margin:0 0 10px;font-weight:600;
+  }
+  #recent-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;}
+  .recent-item{
+    display:flex;align-items:center;gap:8px;
+    padding:10px 12px;background:var(--paper-raised);
+    border-radius:8px;font-size:0.88rem;border:1px solid var(--line);
+  }
+  .status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+
+  /* --- Loading view --- */
+  #loading-view{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+  .spinner{
+    width:34px;height:34px;border-radius:50%;
+    border:3px solid var(--line);border-top-color:var(--primary);
+    animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loading-text{color:var(--ink-soft);font-size:0.9rem;}
+
+  /* --- Results view --- */
+  #results-header{margin-bottom:16px;color:var(--ink-soft);font-size:0.85rem;}
+  .mono{font-family:var(--font-mono);}
+
+  .result-card{
+    background:var(--paper-raised);border-radius:var(--radius);
+    padding:18px;margin-bottom:16px;border:1px solid var(--line);
+  }
+  .result-title{font-family:var(--font-display);font-size:1.15rem;font-weight:600;line-height:1.3;margin:0 0 4px;}
+  .result-meta{color:var(--ink-soft);font-size:0.85rem;margin:0 0 14px;}
+
+  .holdings-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;}
+  .holding-row{display:flex;align-items:stretch;border-radius:8px;overflow:hidden;background:var(--paper);}
+  .spine-tab{width:8px;flex-shrink:0;}
+  .spine-tab.available{background:var(--available);}
+  .spine-tab.unavailable{background:var(--unavailable);}
+  .spine-tab.unknown{background:var(--unknown);}
+  .holding-info{flex:1;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0;}
+  .holding-location{font-weight:600;font-size:0.92rem;}
+  .holding-callnumber{font-family:var(--font-mono);font-size:0.8rem;color:var(--ink-soft);word-break:break-word;}
+  .holding-status{
+    font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;
+    padding:2px 8px;border-radius:20px;align-self:flex-start;margin-top:2px;
+  }
+  .holding-status.available{color:var(--available);background:var(--available-bg);}
+  .holding-status.unavailable{color:var(--unavailable);background:var(--unavailable-bg);}
+  .holding-status.unknown{color:var(--unknown);background:var(--unknown-bg);}
+
+  .view-record-link{display:inline-block;font-size:0.88rem;color:var(--primary);text-decoration:none;font-weight:600;}
+  .view-record-link:hover{text-decoration:underline;}
+
+  .empty-state{text-align:center;padding:36px 16px;}
+  .empty-state .icon{font-size:2.2rem;margin-bottom:10px;}
+  .empty-state h2{font-family:var(--font-display);font-size:1.15rem;margin:0 0 6px;}
+  .empty-state p{color:var(--ink-soft);font-size:0.9rem;margin:0;}
+
+  #scan-next-btn{margin-top:4px;}
+
+  @media (prefers-reduced-motion: reduce){
+    .spinner{animation:none;border-top-color:var(--line);}
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>Shelf Check</h1>
+      <p class="subtitle">Scan a barcode to check the shelf</p>
+    </header>
+
+    <main>
+      <section id="scan-view" class="view">
+        <div class="reader-frame">
+          <div id="reader"></div>
+        </div>
+        <button id="start-btn" class="btn btn-primary hidden">Start camera</button>
+        <p class="camera-hint" id="camera-hint">Point the camera at the barcode on the back cover.</p>
+
+        <div class="divider"><span>or enter manually</span></div>
+
+        <form id="manual-form" class="manual-form">
+          <input id="manual-input" type="text" inputmode="numeric" placeholder="ISBN, e.g. 9789888958382" maxlength="17" autocomplete="off" />
+          <button type="submit" class="btn btn-secondary">Look up</button>
+        </form>
+
+        <div id="recent" class="recent hidden">
+          <h2>Recent scans</h2>
+          <ul id="recent-list"></ul>
+        </div>
+      </section>
+
+      <section id="loading-view" class="view hidden">
+        <div class="spinner"></div>
+        <p id="loading-text">Searching catalog…</p>
+      </section>
+
+      <section id="results-view" class="view hidden">
+        <div id="results-header"><span id="results-isbn" class="mono"></span></div>
+        <div id="results-list"></div>
+        <button id="scan-next-btn" class="btn btn-primary">Scan next book</button>
+      </section>
+    </main>
+  </div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  var scanView = document.getElementById('scan-view');
+  var loadingView = document.getElementById('loading-view');
+  var resultsView = document.getElementById('results-view');
+  var loadingText = document.getElementById('loading-text');
+  var startBtn = document.getElementById('start-btn');
+  var cameraHint = document.getElementById('camera-hint');
+  var manualForm = document.getElementById('manual-form');
+  var manualInput = document.getElementById('manual-input');
+  var resultsList = document.getElementById('results-list');
+  var resultsIsbn = document.getElementById('results-isbn');
+  var scanNextBtn = document.getElementById('scan-next-btn');
+  var recentWrap = document.getElementById('recent');
+  var recentList = document.getElementById('recent-list');
+
+  var html5QrCode = null;
+  var isBusy = false;
+  var permalinkBase = '';
+  var recentScans = [];
+
+  function showView(view) {
+    [scanView, loadingView, resultsView].forEach(function (v) { v.classList.add('hidden'); });
+    view.classList.remove('hidden');
+  }
+
+  fetch('/api/config').then(function (r) { return r.json(); })
+    .then(function (cfg) { permalinkBase = cfg.permalinkBase || ''; })
+    .catch(function () {});
+
+  function startCamera() {
+    if (html5QrCode) return;
+    if (typeof Html5Qrcode === 'undefined') {
+      cameraHint.textContent = 'Camera scanner failed to load — enter the ISBN below instead.';
+      startBtn.classList.remove('hidden');
+      return;
+    }
+    html5QrCode = new Html5Qrcode('reader');
+    startBtn.classList.add('hidden');
+
+    var config = { fps: 10, qrbox: { width: 260, height: 140 } };
+    if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
+      config.formatsToSupport = [Html5QrcodeSupportedFormats.EAN_13];
+    }
+
+    html5QrCode.start({ facingMode: 'environment' }, config, onScanSuccess, function () {})
+      .catch(function () {
+        cameraHint.textContent = 'Camera unavailable — enter the ISBN below instead.';
+        startBtn.textContent = 'Retry camera';
+        startBtn.classList.remove('hidden');
+        html5QrCode = null;
+      });
+  }
+
+  function stopCamera() {
+    if (html5QrCode) {
+      var instance = html5QrCode;
+      html5QrCode = null;
+      instance.stop().then(function () { instance.clear(); }).catch(function () {});
+    }
+  }
+
+  function onScanSuccess(decodedText) {
+    if (isBusy) return;
+    stopCamera();
+    lookUp(decodedText);
+  }
+
+  startBtn.addEventListener('click', startCamera);
+  window.addEventListener('load', startCamera);
+
+  manualForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var val = manualInput.value.trim();
+    if (!val) return;
+    stopCamera();
+    lookUp(val);
+  });
+
+  scanNextBtn.addEventListener('click', function () {
+    manualInput.value = '';
+    showView(scanView);
+    startCamera();
+  });
+
+  function lookUp(rawIsbn) {
+    var isbn = rawIsbn.replace(/[^0-9Xx]/g, '');
+    if (!isbn) return;
+    isBusy = true;
+    loadingText.textContent = 'Searching catalog…';
+    showView(loadingView);
+
+    fetch('/api/search?isbn=' + encodeURIComponent(isbn))
+      .then(function (r) {
+        if (!r.ok) throw new Error('search_failed');
+        return r.json();
+      })
+      .then(function (searchData) {
+        var docs = (searchData && searchData.docs) || [];
+        if (!docs.length) {
+          renderEmpty(isbn);
+          addRecent(isbn, 'Not in catalog', 'unknown');
+          return;
+        }
+        loadingText.textContent = 'Checking holdings…';
+        return Promise.all(docs.map(fetchHoldings)).then(function (records) {
+          renderResults(isbn, records);
+          records.forEach(function (r) { addRecent(isbn, r.title, r.overallStatus); });
+        });
+      })
+      .catch(function () { renderError(); })
+      .finally(function () { isBusy = false; });
+  }
+
+  function fetchHoldings(doc) {
+    var pnx = doc.pnx || {};
+    var control = pnx.control || {};
+    var display = pnx.display || {};
+    var title = ((display.title && display.title[0]) || 'Untitled').trim();
+    var recordid = control.recordid && control.recordid[0];
+
+    return fetch('/api/record?id=' + encodeURIComponent(recordid || ''))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var delivery = data.delivery || {};
+        var holdings = (delivery.holding && delivery.holding.length)
+          ? delivery.holding.slice()
+          : (delivery.bestlocation ? [delivery.bestlocation] : []);
+
+        holdings.sort(function (a, b) {
+          var av = a.availabilityStatus === 'available' ? 0 : 1;
+          var bv = b.availabilityStatus === 'available' ? 0 : 1;
+          return av - bv;
+        });
+
+        var overallStatus = holdings.some(function (h) { return h.availabilityStatus === 'available'; })
+          ? 'available'
+          : (holdings.length ? 'unavailable' : 'unknown');
+
+        return { title: title, recordid: recordid, holdings: holdings, overallStatus: overallStatus };
+      })
+      .catch(function () {
+        return { title: title, recordid: recordid, holdings: [], overallStatus: 'unknown' };
+      });
+  }
+
+  function statusClass(status) {
+    if (status === 'available') return 'available';
+    if (status === 'unavailable') return 'unavailable';
+    return 'unknown';
+  }
+
+  function statusLabel(status) {
+    if (status === 'available') return 'Available';
+    if (status === 'unavailable') return 'Checked out';
+    return status ? String(status).replace(/_/g, ' ') : 'Unknown';
+  }
+
+  function renderResults(isbn, records) {
+    resultsIsbn.textContent = 'ISBN ' + isbn;
+    resultsList.innerHTML = '';
+
+    records.forEach(function (record) {
+      var card = document.createElement('div');
+      card.className = 'result-card';
+
+      var title = document.createElement('h2');
+      title.className = 'result-title';
+      title.textContent = record.title;
+      card.appendChild(title);
+
+      var meta = document.createElement('p');
+      meta.className = 'result-meta';
+      meta.textContent = record.holdings.length + (record.holdings.length === 1 ? ' copy in the system' : ' copies in the system');
+      card.appendChild(meta);
+
+      var list = document.createElement('div');
+      list.className = 'holdings-list';
+
+      if (!record.holdings.length) {
+        var p = document.createElement('p');
+        p.className = 'result-meta';
+        p.textContent = 'No holdings information available.';
+        list.appendChild(p);
+      }
+
+      record.holdings.forEach(function (h) {
+        var cls = statusClass(h.availabilityStatus);
+        var row = document.createElement('div');
+        row.className = 'holding-row';
+        row.innerHTML =
+          '<div class="spine-tab ' + cls + '"></div>' +
+          '<div class="holding-info">' +
+            '<span class="holding-location">' + escapeHtml(h.mainLocation || 'Unknown location') + '</span>' +
+            '<span class="holding-callnumber">' + escapeHtml(h.callNumber || '—') + '</span>' +
+            '<span class="holding-status ' + cls + '">' + escapeHtml(statusLabel(h.availabilityStatus)) + '</span>' +
+          '</div>';
+        list.appendChild(row);
+      });
+
+      card.appendChild(list);
+
+      if (record.recordid && permalinkBase) {
+        var link = document.createElement('a');
+        link.className = 'view-record-link';
+        link.href = permalinkBase + '/' + record.recordid;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'View full record →';
+        card.appendChild(link);
+      }
+
+      resultsList.appendChild(card);
+    });
+
+    showView(resultsView);
+  }
+
+  function renderEmpty(isbn) {
+    resultsIsbn.textContent = 'ISBN ' + isbn;
+    resultsList.innerHTML =
+      '<div class="empty-state">' +
+        '<div class="icon">📕</div>' +
+        '<h2>Not in the catalog</h2>' +
+        '<p>No title matches this ISBN in the library system.</p>' +
+      '</div>';
+    showView(resultsView);
+  }
+
+  function renderError() {
+    resultsIsbn.textContent = '';
+    resultsList.innerHTML =
+      '<div class="empty-state">' +
+        '<div class="icon">⚠️</div>' +
+        '<h2>Lookup failed</h2>' +
+        '<p>Could not reach the catalog. Check the connection and try again.</p>' +
+      '</div>';
+    showView(resultsView);
+  }
+
+  function addRecent(isbn, label, status) {
+    recentScans.unshift({ label: label, status: status });
+    recentScans = recentScans.slice(0, 5);
+    recentWrap.classList.remove('hidden');
+    recentList.innerHTML = '';
+    recentScans.forEach(function (item) {
+      var cls = statusClass(item.status);
+      var li = document.createElement('li');
+      li.className = 'recent-item';
+      li.innerHTML =
+        '<span class="status-dot" style="background:var(--' + cls + ')"></span>' +
+        '<span>' + escapeHtml(item.label) + '</span>';
+      recentList.appendChild(li);
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function (s) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s];
+    });
+  }
+})();
+</script>
+</body>
+</html>

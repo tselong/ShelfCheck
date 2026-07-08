@@ -1,0 +1,15 @@
+{
+  "name": "shelf-check",
+  "version": "1.0.0",
+  "description": "Scan a book's ISBN barcode and check whether it's held (and available) in the library catalog",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
