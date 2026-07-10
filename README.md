@@ -4,41 +4,30 @@ A one-screen tool for library staff: scan a book's barcode and instantly see
 whether it's held in the catalog, at which campus/location, its call number,
 and whether it's currently available.
 
-## Why there's a backend at all
+## Project structure
 
-The catalog lookup calls Primo's `primaws/rest/pub/pnxs` endpoint — the same
-one the Primo VE search page itself uses. That endpoint isn't guaranteed to
-allow a *different* website to call it directly from the browser (CORS), so
-a couple of tiny backend routes make the request server-side instead and
-hand the JSON back to the browser from the same origin. This repo ships that
-backend two ways — pick whichever fits how you're hosting it:
+- **`public/index.html`** — the whole staff-facing UI (camera scanning,
+  manual entry, results).
+- **`worker.js`** — a small Cloudflare Worker that handles two API routes
+  (`/api/search`, `/api/record`, `/api/config`) by calling Primo server-side.
+  This exists because Primo's `primaws/rest/pub/pnxs` endpoint isn't
+  guaranteed to allow a browser on a *different* domain to call it directly
+  (CORS) — so the Worker makes the request instead and hands the JSON back
+  to the browser from the same origin. It stores nothing; every request is a
+  live pass-through.
+- **`wrangler.jsonc`** — tells Cloudflare to serve everything in `public/`
+  as static files, and to run `worker.js` only for requests that don't match
+  a file there (in practice, just the three `/api/...` routes).
 
-- **`server.js`** — a plain Node/Express server, for running locally.
-- **`functions/`** — the same two routes rewritten as Cloudflare Pages
-  Functions, for deploying to Cloudflare Pages (see below). Cloudflare
-  ignores `server.js`; a Node server isn't used in that deployment at all.
-
-Neither stores any data — every request is a live pass-through.
-
----
-
-## Option A: Run locally with Node
+## Local testing
 
 1. Install [Node.js](https://nodejs.org) 18+.
 2. `npm install`
-3. `npm start`
-4. Open `http://localhost:3000`.
+3. `npm run dev` (runs `wrangler dev` — the first time, it'll open a browser
+   tab to log into your Cloudflare account).
+4. Open the local URL it prints.
 
-Camera access needs HTTPS (or `localhost`), so this is best for testing on
-the same machine, not for handing to staff on their phones — use Option B
-for that.
-
----
-
-## Option B: Deploy to Cloudflare Pages (GitHub + your domain)
-
-This gets you a real HTTPS URL on your own domain that staff can open on
-their phones, with no server to maintain.
+## Deploying: GitHub + Cloudflare (your dashboard fields)
 
 ### 1. Push this folder to a GitHub repo
 
@@ -51,45 +40,48 @@ git remote add origin https://github.com/<you>/shelf-check.git
 git push -u origin main
 ```
 
-### 2. Create the Cloudflare Pages project
+### 2. Create the Worker and connect it to Git
 
-In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect
-to Git** → pick the repo. Use these build settings:
+Cloudflare dashboard → **Workers & Pages → Create → Connect to Git** → pick
+the repo. On the settings screen, here's what each field means and what to
+put:
 
-| Setting | Value |
-|---|---|
-| Framework preset | None |
-| Build command | *(leave empty)* |
-| Build output directory | `public` |
+| Field | What to set | Why |
+|---|---|---|
+| **Build command** | Leave empty | No build step — this is plain JS, no framework/bundler. |
+| **Deploy command** | Leave default: `npx wrangler deploy` | Reads `wrangler.jsonc` and deploys `worker.js` + `public/` together. |
+| **Builds for non-production branches** | Leave on (default) | Pushes to other branches get their own preview URL — harmless to leave on, and useful for testing changes before merging to `main`. |
+| **Non-production Branch Deploy command** | Leave default: `npx wrangler versions upload` | Creates a preview version instead of promoting straight to production. |
+| **Path** | Leave as `/` | This is the "root directory" of the project within the repo — `wrangler.jsonc` sits at the repo root, so the default is correct. |
+| **API token** | Leave default: "Create new token" | Cloudflare auto-generates one scoped just to deploying Workers — no setup needed. |
+| **API name** | Leave empty (or give it a label like `shelf-check-deploy`) | Just a display name for that auto-created token; purely cosmetic. |
+| **Variable name / Variable value** | Leave both empty | These are for build-time secrets. Nothing here needs one — the institution settings live directly in `worker.js`. |
 
-Click **Save and Deploy**. Cloudflare automatically picks up the
-`functions/` folder — no extra config needed. You'll get a working URL like
-`shelf-check-abc.pages.dev`; open it and confirm scanning works before
+Click **Save and Deploy**. You'll get a working URL like
+`shelf-check.<you>.workers.dev` — open it and confirm scanning works before
 moving on.
 
 ### 3. Attach it to your domain
 
-Since your domain's nameservers are already on Cloudflare, this is just:
-Pages project → **Custom domains → Add a domain** → enter something like
-`checker.mydomain.com`. Cloudflare creates the DNS record and issues the
-SSL certificate for you (usually under a minute). Once it's active, that
-subdomain serves the app directly — same result as the `.pages.dev` URL.
+Since your domain's nameservers are already on Cloudflare:
 
-A **subdomain** (`checker.mydomain.com`) is what's set up above, and is the
-straightforward, fully-supported path — Cloudflare Pages custom domains
-attach to a whole domain or subdomain, not a subfolder of one. If you
-specifically need `mydomain.com/checker` instead, that's still possible but
-needs one extra Cloudflare Worker in front to route just that path prefix —
-ask if you'd like that added once the subdomain version is confirmed
-working.
+1. Go to your Worker → **Settings → Domains & Routes → Add → Custom Domain**.
+2. Enter `checker.mydomain.com` (a subdomain).
+3. Select **Add Custom Domain**.
+
+Cloudflare creates the DNS record and issues the SSL certificate for you —
+usually live within a minute. A **subdomain** is the straightforward,
+fully-supported path here; Custom Domains attach to a whole domain or
+subdomain, not a subfolder of one. If you specifically need
+`mydomain.com/checker` instead, that's possible with one extra routing step
+— ask once the subdomain version is confirmed working.
 
 ### If your institution isn't VTC
 
-Edit `functions/_shared/config.js` (for the Cloudflare deployment) — and
-`server.js` (for local Node runs) — with your own values:
+Edit the `CONFIG` block at the top of `worker.js`:
 
 ```js
-export const CONFIG = {
+const CONFIG = {
   baseUrl: 'https://vtc.primo.exlibrisgroup.com',
   inst: '852VTC_INST',
   vid: '852VTC_INST:VTC',

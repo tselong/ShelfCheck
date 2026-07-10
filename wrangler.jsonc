@@ -1,0 +1,8 @@
+{
+  "name": "shelf-check",
+  "compatibility_date": "2026-07-10",
+  "main": "./worker.js",
+  "assets": {
+    "directory": "./public"
+  }
+}
