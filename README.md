@@ -33,3 +33,9 @@ a record's permalink URL (the `1bu5dpl` in
 3. For each match, it fetches the full record and lists every holding
    (campus/location, call number, and available/checked-out status), plus a
    link to the full catalog record.
+
+---
+
+### Privacy & Security Note
+
+This tool uses your device camera only to scan book barcodes; no video is recorded, stored, or uploaded. Only the ISBN is sent to the library catalogue (Primo) for lookup, and no personal information is collected. No data is stored or tracked, and recent scans remain only in your current browser session. The service uses Google Fonts, unpkg, and GitHub Pages, which may receive standard connection information such as your IP address. This tool is provided for internal use only, and catalogue availability should be verified in the official library system when required.
