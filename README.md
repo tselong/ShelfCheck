@@ -1,8 +1,6 @@
-# Shelf Check — ISBN Lookup
+## Shelf Checker
 
-A one-screen tool for library staff: scan a book's barcode and instantly see
-whether it's held in the catalog, at which campus/location, its call number,
-and whether it's currently available.
+A simple tool for library staff to scan a book's barcode and instantly see whether it's held in the catalog, at which campus/location, its call number, and whether it's currently available.
 
 ### If your institution isn't VTC
 
@@ -26,7 +24,7 @@ a record's permalink URL (the `1bu5dpl` in
 
 ---
 
-## How it works
+### How it works
 
 1. Staff scan the barcode on the back of the book (EAN-13 — the same
    barcode an ISBN prints as) using the device camera, or type the ISBN
